@@ -2,19 +2,25 @@
 
 import { revalidatePath } from 'next/cache'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { logAdminAction } from '@/lib/audit'
+import { assignSlotSchema, firstError } from '@/lib/validation/schemas'
 
-export async function assignSlot(data: {
+export async function assignSlot(input: {
   cliente_id: string
   cuenta_id: string
   nombre_perfil: string
   pin_perfil?: string
   precio_pactado_mensual: number
 }) {
+  const result = assignSlotSchema.safeParse(input)
+  if (!result.success) return { error: firstError(result) }
+  const data = result.data
+
   const supabase = createAdminClient()
 
   const { data: cuenta, error: cuentaError } = await supabase
     .from('cuentas_maestras')
-    .select('capacidad_total, slots_ocupados')
+    .select('capacidad_total, slots_ocupados, proveedor')
     .eq('id', data.cuenta_id)
     .single()
 
@@ -24,18 +30,41 @@ export async function assignSlot(data: {
     return { error: 'Esta cuenta no tiene slots disponibles' }
   }
 
-  const { error } = await supabase.from('suscripciones_activas').insert({
-    cliente_id: data.cliente_id,
-    cuenta_id: data.cuenta_id,
-    nombre_perfil: data.nombre_perfil.trim(),
-    pin_perfil: data.pin_perfil?.trim() ?? null,
-    precio_pactado_mensual: data.precio_pactado_mensual,
-    fecha_proximo_cobro: new Date().toISOString().split('T')[0],
-    estado_suscripcion: 'Activa',
-    corte_manual_at: null,
-  })
+  const { data: cliente } = await supabase
+    .from('clientes')
+    .select('nombre_completo')
+    .eq('id', data.cliente_id)
+    .single()
+
+  const { data: nuevaSub, error } = await supabase
+    .from('suscripciones_activas')
+    .insert({
+      cliente_id: data.cliente_id,
+      cuenta_id: data.cuenta_id,
+      nombre_perfil: data.nombre_perfil,
+      pin_perfil: data.pin_perfil || null,
+      precio_pactado_mensual: data.precio_pactado_mensual,
+      fecha_proximo_cobro: new Date().toISOString().split('T')[0],
+      estado_suscripcion: 'Activa',
+      corte_manual_at: null,
+    })
+    .select('id')
+    .single()
 
   if (error) return { error: error.message }
+
+  await logAdminAction({
+    action: 'slot_asignado',
+    target_type: 'suscripcion',
+    target_id: nuevaSub.id,
+    description: `Asignó slot de ${cuenta.proveedor} a ${cliente?.nombre_completo ?? data.cliente_id}`,
+    metadata: {
+      cliente_id: data.cliente_id,
+      cuenta_id: data.cuenta_id,
+      perfil: data.nombre_perfil,
+      precio: data.precio_pactado_mensual,
+    },
+  })
 
   revalidatePath('/')
   revalidatePath('/inventario')
@@ -45,11 +74,28 @@ export async function assignSlot(data: {
 
 export async function cancelSubscription(suscripcionId: string) {
   const supabase = createAdminClient()
+
+  const { data: sub } = await supabase
+    .from('suscripciones_activas')
+    .select('cliente_id, cuentas_maestras(proveedor), clientes(nombre_completo)')
+    .eq('id', suscripcionId)
+    .single()
+
   const { error } = await supabase
     .from('suscripciones_activas')
     .update({ estado_suscripcion: 'Suspendida' })
     .eq('id', suscripcionId)
   if (error) return { error: error.message }
+
+  const cliente = (sub as { clientes?: { nombre_completo: string } } | null)?.clientes
+  const cuenta = (sub as { cuentas_maestras?: { proveedor: string } } | null)?.cuentas_maestras
+  await logAdminAction({
+    action: 'suscripcion_suspendida',
+    target_type: 'suscripcion',
+    target_id: suscripcionId,
+    description: `Suspendió suscripción a ${cuenta?.proveedor ?? '?'} de ${cliente?.nombre_completo ?? '?'}`,
+  })
+
   revalidatePath('/')
   revalidatePath('/inventario')
   return { error: null }
@@ -57,11 +103,28 @@ export async function cancelSubscription(suscripcionId: string) {
 
 export async function confirmManualCut(suscripcionId: string) {
   const supabase = createAdminClient()
+
+  const { data: sub } = await supabase
+    .from('suscripciones_activas')
+    .select('cuentas_maestras(proveedor), clientes(nombre_completo)')
+    .eq('id', suscripcionId)
+    .single()
+
   const { error } = await supabase
     .from('suscripciones_activas')
     .update({ corte_manual_at: new Date().toISOString() })
     .eq('id', suscripcionId)
   if (error) return { error: error.message }
+
+  const cliente = (sub as { clientes?: { nombre_completo: string } } | null)?.clientes
+  const cuenta = (sub as { cuentas_maestras?: { proveedor: string } } | null)?.cuentas_maestras
+  await logAdminAction({
+    action: 'corte_confirmado',
+    target_type: 'suscripcion',
+    target_id: suscripcionId,
+    description: `Confirmó corte manual de ${cuenta?.proveedor ?? '?'} para ${cliente?.nombre_completo ?? '?'}`,
+  })
+
   revalidatePath('/')
   return { error: null }
 }
@@ -71,7 +134,9 @@ export async function reactivateSubscription(suscripcionId: string) {
 
   const { data: sub, error: fetchError } = await supabase
     .from('suscripciones_activas')
-    .select('cliente_id, precio_pactado_mensual')
+    .select(
+      'cliente_id, precio_pactado_mensual, cuentas_maestras(proveedor), clientes(nombre_completo)',
+    )
     .eq('id', suscripcionId)
     .single()
 
@@ -102,6 +167,17 @@ export async function reactivateSubscription(suscripcionId: string) {
     .from('clientes')
     .update({ estado: 'Activo' })
     .eq('id', sub.cliente_id)
+
+  const subCli = (sub as unknown as { clientes?: { nombre_completo: string } | { nombre_completo: string }[] }).clientes
+  const subCue = (sub as unknown as { cuentas_maestras?: { proveedor: string } | { proveedor: string }[] }).cuentas_maestras
+  const clienteNombre = Array.isArray(subCli) ? subCli[0]?.nombre_completo : subCli?.nombre_completo
+  const cuentaProveedor = Array.isArray(subCue) ? subCue[0]?.proveedor : subCue?.proveedor
+  await logAdminAction({
+    action: 'suscripcion_reactivada',
+    target_type: 'suscripcion',
+    target_id: suscripcionId,
+    description: `Reactivó suscripción a ${cuentaProveedor ?? '?'} de ${clienteNombre ?? '?'}`,
+  })
 
   revalidatePath('/')
   revalidatePath('/clientes')

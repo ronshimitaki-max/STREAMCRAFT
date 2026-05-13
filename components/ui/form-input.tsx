@@ -9,6 +9,9 @@ export const FormInput = forwardRef<HTMLInputElement, InputProps>(function FormI
   ref,
 ) {
   const inputId = id ?? props.name
+  const errorRing = error
+    ? 'border-destructive/60 focus:ring-destructive/40 focus:border-destructive/60'
+    : 'border-border focus:ring-primary/40 focus:border-primary/40'
   return (
     <div className="space-y-1.5">
       {label && (
@@ -19,7 +22,8 @@ export const FormInput = forwardRef<HTMLInputElement, InputProps>(function FormI
       <input
         ref={ref}
         id={inputId}
-        className={`w-full px-3 py-2 bg-input-background border border-border rounded-lg text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/40 transition-shadow ${className}`}
+        aria-invalid={!!error}
+        className={`w-full px-3 py-2 bg-input-background border rounded-lg text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 transition-shadow ${errorRing} ${className}`}
         {...props}
       />
       {error && <p className="text-xs text-destructive">{error}</p>}
@@ -37,6 +41,9 @@ export const FormTextarea = forwardRef<HTMLTextAreaElement, TextareaProps>(funct
   ref,
 ) {
   const inputId = id ?? props.name
+  const errorRing = error
+    ? 'border-destructive/60 focus:ring-destructive/40 focus:border-destructive/60'
+    : 'border-border focus:ring-primary/40 focus:border-primary/40'
   return (
     <div className="space-y-1.5">
       {label && (
@@ -47,7 +54,8 @@ export const FormTextarea = forwardRef<HTMLTextAreaElement, TextareaProps>(funct
       <textarea
         ref={ref}
         id={inputId}
-        className={`w-full px-3 py-2 bg-input-background border border-border rounded-lg text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/40 transition-shadow resize-none ${className}`}
+        aria-invalid={!!error}
+        className={`w-full px-3 py-2 bg-input-background border rounded-lg text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 transition-shadow resize-none ${errorRing} ${className}`}
         {...props}
       />
       {error && <p className="text-xs text-destructive">{error}</p>}

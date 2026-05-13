@@ -50,6 +50,50 @@ export interface Transaccion {
   clientes?: { nombre_completo: string }
 }
 
+export type AdminActionType =
+  | 'cliente_creado'
+  | 'cliente_editado'
+  | 'cliente_eliminado'
+  | 'recarga_aprobada'
+  | 'recarga_pendiente_creada'
+  | 'recarga_rechazada'
+  | 'cuenta_creada'
+  | 'cuenta_editada'
+  | 'cuenta_eliminada'
+  | 'slot_asignado'
+  | 'suscripcion_suspendida'
+  | 'suscripcion_reactivada'
+  | 'corte_confirmado'
+  | 'cobro_manual_ejecutado'
+  | 'password_revelada'
+
+export interface AdminAction {
+  id: string
+  admin_id: string | null
+  admin_email: string | null
+  action: AdminActionType
+  target_type: string | null
+  target_id: string | null
+  description: string
+  metadata: Record<string, unknown> | null
+  created_at: string
+}
+
+export type EstadoRecargaPendiente = 'Pendiente' | 'Aprobada' | 'Rechazada'
+
+export interface RecargaPendiente {
+  id: string
+  cliente_id: string
+  monto: number
+  referencia_bancaria: string | null
+  notas: string | null
+  estado: EstadoRecargaPendiente
+  motivo_rechazo: string | null
+  created_at: string
+  validated_at: string | null
+  clientes?: { nombre_completo: string; telefono_whatsapp: string }
+}
+
 export interface ClienteConDias extends Cliente {
   dias_restantes: number | null
   precio_mensual_total: number

@@ -1,6 +1,12 @@
 import { createClient } from '@/lib/supabase/server'
 import { calcularDiasRestantes } from '@/lib/utils'
-import { ClienteConDias, CuentaMaestra, SuscripcionActiva, Cliente, Transaccion } from '@/lib/types'
+import {
+  ClienteConDias,
+  CuentaMaestra,
+  SuscripcionActiva,
+  Cliente,
+  RecargaPendiente,
+} from '@/lib/types'
 import { KpiStrip } from '@/components/dashboard/kpi-strip'
 import { RedZone } from '@/components/dashboard/red-zone'
 import { YellowZone } from '@/components/dashboard/yellow-zone'
@@ -48,11 +54,10 @@ export default async function DashboardPage() {
       .eq('tipo_movimiento', 'Consumo_Servicio')
       .gte('fecha_movimiento', primerDiaMes),
     supabase
-      .from('transacciones')
-      .select('*, clientes(nombre_completo)')
-      .eq('tipo_movimiento', 'Recarga')
-      .order('fecha_movimiento', { ascending: false })
-      .limit(3),
+      .from('recargas_pendientes')
+      .select('*, clientes(nombre_completo, telefono_whatsapp)')
+      .eq('estado', 'Pendiente')
+      .order('created_at', { ascending: false }),
   ])
 
   const cortes = (cortesRes.data ?? []) as (SuscripcionActiva & {
@@ -109,9 +114,7 @@ export default async function DashboardPage() {
   const clientesActivos = clientes.filter(c => c.estado === 'Activo').length
   const clientesMorosos = clientes.filter(c => c.estado === 'Moroso').length
 
-  const ultimasRecargas = (recargasRes.data ?? []) as (Transaccion & {
-    clientes: { nombre_completo: string }
-  })[]
+  const recargasPendientes = (recargasRes.data ?? []) as RecargaPendiente[]
 
   const hour = hoy.getHours()
   const saludo = hour < 12 ? 'Buenos días' : hour < 19 ? 'Buenas tardes' : 'Buenas noches'
@@ -139,7 +142,10 @@ export default async function DashboardPage() {
       />
 
       <RedZone cortes={cortes} renovaciones={renovaciones} />
-      <YellowZone saldosCriticos={saldosCriticos} ultimasRecargas={ultimasRecargas} />
+      <YellowZone
+        saldosCriticos={saldosCriticos}
+        recargasPendientes={recargasPendientes}
+      />
       <GreenZone
         slotsLibres={slotsLibres}
         slotsTotales={slotsTotales}

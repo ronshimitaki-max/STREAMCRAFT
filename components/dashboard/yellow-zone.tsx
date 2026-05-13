@@ -1,11 +1,16 @@
 'use client'
 
-import { motion } from 'motion/react'
-import { Bell, User, MessageSquare, TrendingUp } from 'lucide-react'
+import { useState, useTransition } from 'react'
+import { motion, AnimatePresence } from 'motion/react'
+import { Bell, User, MessageSquare, Wallet, Check, X, CheckCircle2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { ZoneHeader } from './zone-header'
-import { ClienteConDias, Transaccion } from '@/lib/types'
+import { ClienteConDias, RecargaPendiente } from '@/lib/types'
 import { whatsappLink, mensajeSaldoBajo } from '@/lib/utils'
+import {
+  aprobarRecargaPendiente,
+  rechazarRecargaPendiente,
+} from '@/lib/actions/recargas-pendientes'
 
 const stagger = {
   hidden: {},
@@ -23,18 +28,58 @@ const fadeUp = {
 
 type Props = {
   saldosCriticos: ClienteConDias[]
-  ultimasRecargas: (Transaccion & { clientes: { nombre_completo: string } })[]
+  recargasPendientes: RecargaPendiente[]
 }
 
-export function YellowZone({ saldosCriticos, ultimasRecargas }: Props) {
-  const total = saldosCriticos.length + ultimasRecargas.length
+export function YellowZone({ saldosCriticos, recargasPendientes }: Props) {
+  const [procesadas, setProcesadas] = useState<Set<string>>(new Set())
+  const [, startTransition] = useTransition()
+
+  const pendientes = recargasPendientes.filter(r => !procesadas.has(r.id))
+  const total = saldosCriticos.length + pendientes.length
+
+  function handleAprobar(id: string, nombre: string, monto: number) {
+    setProcesadas(prev => new Set(prev).add(id))
+    startTransition(async () => {
+      const result = await aprobarRecargaPendiente(id)
+      if (result.error) {
+        setProcesadas(prev => {
+          const next = new Set(prev)
+          next.delete(id)
+          return next
+        })
+        toast.error('No se pudo aprobar', { description: result.error })
+      } else {
+        toast.success(`Recarga aprobada — ${nombre}`, {
+          description: `RD$${monto.toLocaleString()} añadidos al saldo.`,
+        })
+      }
+    })
+  }
+
+  function handleRechazar(id: string, nombre: string) {
+    setProcesadas(prev => new Set(prev).add(id))
+    startTransition(async () => {
+      const result = await rechazarRecargaPendiente({ id })
+      if (result.error) {
+        setProcesadas(prev => {
+          const next = new Set(prev)
+          next.delete(id)
+          return next
+        })
+        toast.error('No se pudo rechazar', { description: result.error })
+      } else {
+        toast.info(`Recarga de ${nombre} rechazada`)
+      }
+    })
+  }
 
   return (
     <motion.div variants={stagger} initial="hidden" animate="visible" className="space-y-4">
       <ZoneHeader
         dotColor="bg-amber-500"
         title="Zona Amarilla — Gestión"
-        subtitle="Notificaciones y movimientos recientes"
+        subtitle="Notificaciones y validaciones pendientes"
         count={total}
         badgeClass="bg-amber-500/10 text-amber-500 border border-amber-500/20"
       />
@@ -56,7 +101,8 @@ export function YellowZone({ saldosCriticos, ultimasRecargas }: Props) {
           </div>
           <div className="divide-y divide-border min-h-[120px]">
             {saldosCriticos.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-10 gap-1 text-muted-foreground text-sm">
+              <div className="flex flex-col items-center justify-center py-10 gap-2 text-muted-foreground text-sm">
+                <CheckCircle2 className="w-8 h-8 text-emerald-500" />
                 Sin alertas de saldo
               </div>
             ) : (
@@ -115,49 +161,86 @@ export function YellowZone({ saldosCriticos, ultimasRecargas }: Props) {
           </div>
         </motion.div>
 
-        {/* Últimas Recargas */}
+        {/* Recargas Pendientes */}
         <motion.div
           variants={fadeUp}
           className="bg-card border border-amber-500/15 rounded-xl overflow-hidden"
         >
           <div className="px-4 py-3 border-b border-border flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <TrendingUp className="w-4 h-4 text-amber-500" />
-              <span className="text-sm font-semibold text-foreground">Últimas Recargas</span>
+              <Wallet className="w-4 h-4 text-amber-500" />
+              <span className="text-sm font-semibold text-foreground">Validar Recargas</span>
             </div>
             <span className="text-xs font-semibold bg-amber-500/10 text-amber-500 px-2 py-0.5 rounded-full">
-              {ultimasRecargas.length}
+              {pendientes.length}
             </span>
           </div>
           <div className="divide-y divide-border min-h-[120px]">
-            {ultimasRecargas.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-10 gap-1 text-muted-foreground text-sm">
-                Sin recargas recientes
-              </div>
-            ) : (
-              ultimasRecargas.map(r => (
-                <div
-                  key={r.id}
-                  className="flex items-start justify-between px-4 py-3 gap-3"
+            <AnimatePresence mode="popLayout">
+              {pendientes.length === 0 ? (
+                <motion.div
+                  key="empty"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  className="flex flex-col items-center justify-center py-10 gap-2 text-muted-foreground text-sm"
                 >
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-foreground truncate">
-                      {r.clientes.nombre_completo}
-                    </p>
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      {r.referencia_bancaria ?? 'Sin referencia'} ·{' '}
-                      {new Date(r.fecha_movimiento).toLocaleDateString('es-DO', {
-                        day: '2-digit',
-                        month: 'short',
-                      })}
-                    </p>
-                  </div>
-                  <p className="text-sm font-bold text-emerald-600 dark:text-emerald-400 shrink-0 tabular-nums">
-                    +RD${Number(r.monto).toLocaleString()}
-                  </p>
-                </div>
-              ))
-            )}
+                  <CheckCircle2 className="w-8 h-8 text-emerald-500" />
+                  Sin recargas por validar
+                </motion.div>
+              ) : (
+                pendientes.map(r => (
+                  <motion.div
+                    key={r.id}
+                    layout
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    exit={{ opacity: 0, height: 0, x: -20 }}
+                    transition={{ duration: 0.25 }}
+                    className="flex items-start justify-between px-4 py-3 gap-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-foreground truncate">
+                        {r.clientes?.nombre_completo ?? '—'}
+                      </p>
+                      <p className="text-xs text-muted-foreground mt-0.5 truncate">
+                        {r.referencia_bancaria ?? 'Sin referencia'}
+                      </p>
+                      <p className="text-sm font-bold text-foreground mt-1 tabular-nums">
+                        RD${Number(r.monto).toLocaleString()}
+                      </p>
+                    </div>
+                    <div className="flex flex-col gap-1.5 shrink-0">
+                      <motion.button
+                        whileHover={{ scale: 1.05 }}
+                        whileTap={{ scale: 0.95 }}
+                        onClick={() =>
+                          handleAprobar(
+                            r.id,
+                            r.clientes?.nombre_completo ?? 'cliente',
+                            Number(r.monto),
+                          )
+                        }
+                        className="flex items-center gap-1 text-xs font-semibold px-2.5 py-1 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500 hover:text-white rounded-md transition-colors cursor-pointer"
+                      >
+                        <Check className="w-3 h-3" />
+                        Aprobar
+                      </motion.button>
+                      <motion.button
+                        whileHover={{ scale: 1.05 }}
+                        whileTap={{ scale: 0.95 }}
+                        onClick={() =>
+                          handleRechazar(r.id, r.clientes?.nombre_completo ?? 'cliente')
+                        }
+                        className="flex items-center gap-1 text-xs font-semibold px-2.5 py-1 text-destructive hover:bg-destructive/10 rounded-md transition-colors cursor-pointer"
+                      >
+                        <X className="w-3 h-3" />
+                        Rechazar
+                      </motion.button>
+                    </div>
+                  </motion.div>
+                ))
+              )}
+            </AnimatePresence>
           </div>
         </motion.div>
       </div>

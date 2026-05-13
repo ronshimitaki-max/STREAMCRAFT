@@ -1,8 +1,9 @@
 'use client'
 
 import { useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { motion } from 'motion/react'
-import { Search, User } from 'lucide-react'
+import { Search, User, ChevronRight } from 'lucide-react'
 import { AddFundsDialog } from './add-funds-dialog'
 import { Cliente } from '@/lib/types'
 
@@ -39,6 +40,7 @@ type Props = {
 
 export function ClientesList({ clientes }: Props) {
   const [search, setSearch] = useState('')
+  const router = useRouter()
 
   const filtered = clientes.filter(
     c =>
@@ -69,10 +71,10 @@ export function ClientesList({ clientes }: Props) {
         animate="visible"
         className="bg-card border border-border rounded-xl overflow-hidden"
       >
-        <div className="hidden md:grid grid-cols-[1fr_1fr_auto_auto_auto] gap-4 px-4 py-3 border-b border-border">
-          {['Cliente', 'Servicios', 'Saldo', 'Estado', 'Acción'].map(h => (
+        <div className="hidden md:grid grid-cols-[1fr_1fr_auto_auto_auto_auto] gap-4 px-4 py-3 border-b border-border">
+          {['Cliente', 'Servicios', 'Saldo', 'Estado', 'Acción', ''].map((h, i) => (
             <span
-              key={h}
+              key={i}
               className="text-xs font-semibold text-muted-foreground uppercase tracking-wider"
             >
               {h}
@@ -95,14 +97,15 @@ export function ClientesList({ clientes }: Props) {
                 <motion.div
                   key={c.id}
                   variants={fadeUp}
-                  className="flex flex-col md:grid md:grid-cols-[1fr_1fr_auto_auto_auto] md:items-center px-4 py-3.5 gap-3 md:gap-4 hover:bg-muted/30 transition-colors"
+                  onClick={() => router.push(`/clientes/${c.id}`)}
+                  className="flex flex-col md:grid md:grid-cols-[1fr_1fr_auto_auto_auto_auto] md:items-center px-4 py-3.5 gap-3 md:gap-4 hover:bg-muted/30 transition-colors cursor-pointer group"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="w-7 h-7 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
                       <User className="w-3.5 h-3.5 text-primary" />
                     </div>
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold text-foreground truncate">
+                      <p className="text-sm font-semibold text-foreground truncate group-hover:text-primary transition-colors">
                         {c.nombre_completo}
                       </p>
                       <p className="text-xs text-muted-foreground">{c.telefono_whatsapp}</p>
@@ -123,10 +126,13 @@ export function ClientesList({ clientes }: Props) {
                   >
                     {estado.label}
                   </span>
-                  <AddFundsDialog
-                    clienteId={c.id}
-                    nombreCliente={c.nombre_completo}
-                  />
+                  <div onClick={e => e.stopPropagation()}>
+                    <AddFundsDialog
+                      clienteId={c.id}
+                      nombreCliente={c.nombre_completo}
+                    />
+                  </div>
+                  <ChevronRight className="hidden md:block w-4 h-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
                 </motion.div>
               )
             })

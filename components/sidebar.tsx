@@ -10,6 +10,7 @@ import {
   Wallet,
   Server,
   FileText,
+  ShieldCheck,
   ChevronLeft,
   ChevronRight,
   Sun,
@@ -25,6 +26,7 @@ const NAV = [
   { href: '/clientes', label: 'Billetera & Clientes', icon: Wallet },
   { href: '/inventario', label: 'Inventario', icon: Server },
   { href: '/transacciones', label: 'Transacciones', icon: FileText },
+  { href: '/auditoria', label: 'Auditoría', icon: ShieldCheck },
 ] as const
 
 export function Sidebar() {

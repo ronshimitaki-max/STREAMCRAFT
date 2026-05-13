@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { logAdminAction } from '@/lib/audit'
 
 export async function executeManualBilling() {
   const supabase = createAdminClient()
@@ -33,16 +34,19 @@ export async function executeManualBilling() {
     }
   }
 
+  const total = suscripciones?.length ?? 0
+  if (total > 0) {
+    await logAdminAction({
+      action: 'cobro_manual_ejecutado',
+      description: `Ejecutó ciclo de cobro: ${cobrados} cobradas, ${suspendidos} suspendidas${errores ? `, ${errores} errores` : ''}`,
+      metadata: { cobrados, suspendidos, errores, total },
+    })
+  }
+
   revalidatePath('/')
   revalidatePath('/clientes')
   revalidatePath('/transacciones')
   revalidatePath('/inventario')
 
-  return {
-    error: null,
-    cobrados,
-    suspendidos,
-    errores,
-    total: suscripciones?.length ?? 0,
-  }
+  return { error: null, cobrados, suspendidos, errores, total }
 }

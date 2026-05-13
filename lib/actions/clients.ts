@@ -2,50 +2,81 @@
 
 import { revalidatePath } from 'next/cache'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { logAdminAction } from '@/lib/audit'
 import { EstadoCliente } from '@/lib/types'
+import {
+  clienteSchema,
+  clienteUpdateSchema,
+  addFundsSchema,
+  firstError,
+} from '@/lib/validation/schemas'
 
-export async function addCliente(data: {
+export async function addCliente(input: {
   nombre_completo: string
   telefono_whatsapp: string
 }) {
+  const result = clienteSchema.safeParse(input)
+  if (!result.success) return { error: firstError(result) }
+
   const supabase = createAdminClient()
-  const { error } = await supabase.from('clientes').insert({
-    nombre_completo: data.nombre_completo.trim(),
-    telefono_whatsapp: data.telefono_whatsapp.trim(),
-    saldo_actual: 0,
-    estado: 'Activo' as EstadoCliente,
+  const { data: nuevo, error } = await supabase
+    .from('clientes')
+    .insert({
+      nombre_completo: result.data.nombre_completo,
+      telefono_whatsapp: result.data.telefono_whatsapp,
+      saldo_actual: 0,
+      estado: 'Activo' as EstadoCliente,
+    })
+    .select('id')
+    .single()
+
+  if (error) {
+    if (error.code === '23505') {
+      return { error: 'Ya existe un cliente con ese número de WhatsApp' }
+    }
+    return { error: error.message }
+  }
+
+  await logAdminAction({
+    action: 'cliente_creado',
+    target_type: 'cliente',
+    target_id: nuevo.id,
+    description: `Creó al cliente "${result.data.nombre_completo}"`,
+    metadata: { telefono: result.data.telefono_whatsapp },
   })
-  if (error) return { error: error.message }
+
   revalidatePath('/clientes')
   return { error: null }
 }
 
-export async function addFunds(data: {
+export async function addFunds(input: {
   cliente_id: string
   monto: number
   referencia_bancaria?: string
   notas?: string
 }) {
-  if (data.monto <= 0) return { error: 'El monto debe ser mayor a 0' }
+  const result = addFundsSchema.safeParse(input)
+  if (!result.success) return { error: firstError(result) }
+  const { cliente_id, monto, referencia_bancaria, notas } = result.data
 
   const supabase = createAdminClient()
 
   const { data: cliente, error: fetchError } = await supabase
     .from('clientes')
-    .select('saldo_actual, estado')
-    .eq('id', data.cliente_id)
+    .select('saldo_actual, estado, nombre_completo')
+    .eq('id', cliente_id)
     .single()
 
   if (fetchError || !cliente) return { error: 'Cliente no encontrado' }
 
-  const nuevoSaldo = Number(cliente.saldo_actual) + data.monto
+  const nuevoSaldo = Number(cliente.saldo_actual) + monto
 
   const { error: txError } = await supabase.from('transacciones').insert({
-    cliente_id: data.cliente_id,
+    cliente_id,
     tipo_movimiento: 'Recarga',
-    monto: data.monto,
-    referencia_bancaria: data.referencia_bancaria ?? null,
-    notas: data.notas ?? null,
+    monto,
+    referencia_bancaria: referencia_bancaria || null,
+    notas: notas || null,
   })
   if (txError) return { error: txError.message }
 
@@ -55,18 +86,27 @@ export async function addFunds(data: {
       saldo_actual: nuevoSaldo,
       estado: 'Activo' as EstadoCliente,
     })
-    .eq('id', data.cliente_id)
+    .eq('id', cliente_id)
 
   if (updateError) return { error: updateError.message }
 
+  await logAdminAction({
+    action: 'recarga_aprobada',
+    target_type: 'cliente',
+    target_id: cliente_id,
+    description: `Recarga directa de RD$${monto.toLocaleString()} a ${cliente.nombre_completo}`,
+    metadata: { monto, referencia: referencia_bancaria, nuevo_saldo: nuevoSaldo },
+  })
+
   revalidatePath('/')
   revalidatePath('/clientes')
+  revalidatePath(`/clientes/${cliente_id}`)
   return { error: null }
 }
 
 export async function updateClienteEstado(
   clienteId: string,
-  estado: EstadoCliente
+  estado: EstadoCliente,
 ) {
   const supabase = createAdminClient()
   const { error } = await supabase
@@ -74,6 +114,94 @@ export async function updateClienteEstado(
     .update({ estado })
     .eq('id', clienteId)
   if (error) return { error: error.message }
+  revalidatePath('/')
+  revalidatePath('/clientes')
+  revalidatePath(`/clientes/${clienteId}`)
+  return { error: null }
+}
+
+export async function updateCliente(
+  id: string,
+  input: {
+    nombre_completo?: string
+    telefono_whatsapp?: string
+    estado?: EstadoCliente
+  },
+) {
+  const result = clienteUpdateSchema.safeParse(input)
+  if (!result.success) return { error: firstError(result) }
+
+  const supabase = createAdminClient()
+
+  const { data: anterior } = await supabase
+    .from('clientes')
+    .select('nombre_completo, telefono_whatsapp, estado')
+    .eq('id', id)
+    .single()
+
+  const { error } = await supabase
+    .from('clientes')
+    .update(result.data)
+    .eq('id', id)
+
+  if (error) {
+    if (error.code === '23505') {
+      return { error: 'Ya existe un cliente con ese número de WhatsApp' }
+    }
+    return { error: error.message }
+  }
+
+  await logAdminAction({
+    action: 'cliente_editado',
+    target_type: 'cliente',
+    target_id: id,
+    description: `Editó el cliente "${result.data.nombre_completo ?? anterior?.nombre_completo}"`,
+    metadata: { antes: anterior, despues: result.data },
+  })
+
+  revalidatePath('/')
+  revalidatePath('/clientes')
+  revalidatePath(`/clientes/${id}`)
+  return { error: null }
+}
+
+export async function deleteCliente(id: string) {
+  const supabase = createAdminClient()
+
+  const { data: cliente } = await supabase
+    .from('clientes')
+    .select('nombre_completo')
+    .eq('id', id)
+    .single()
+
+  const [{ count: subsCount }, { count: txCount }] = await Promise.all([
+    supabase
+      .from('suscripciones_activas')
+      .select('*', { count: 'exact', head: true })
+      .eq('cliente_id', id),
+    supabase
+      .from('transacciones')
+      .select('*', { count: 'exact', head: true })
+      .eq('cliente_id', id),
+  ])
+
+  if ((subsCount ?? 0) > 0 || (txCount ?? 0) > 0) {
+    return {
+      error:
+        'No se puede eliminar: el cliente tiene historial (suscripciones o transacciones). Marca su estado como "Inactivo" para preservar la auditoría.',
+    }
+  }
+
+  const { error } = await supabase.from('clientes').delete().eq('id', id)
+  if (error) return { error: error.message }
+
+  await logAdminAction({
+    action: 'cliente_eliminado',
+    target_type: 'cliente',
+    target_id: id,
+    description: `Eliminó al cliente "${cliente?.nombre_completo ?? id}"`,
+  })
+
   revalidatePath('/')
   revalidatePath('/clientes')
   return { error: null }
