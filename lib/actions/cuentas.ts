@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { encrypt, decrypt, isEncrypted } from '@/lib/crypto'
 import { logAdminAction } from '@/lib/audit'
+import { requireRole } from '@/lib/auth/permissions'
 import {
   cuentaSchema,
   cuentaUpdateSchema,
@@ -106,6 +107,12 @@ export async function updateCuenta(
 }
 
 export async function deleteCuenta(id: string) {
+  try {
+    await requireRole('owner')
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : 'No autorizado' }
+  }
+
   const supabase = createAdminClient()
 
   const { data: cuenta } = await supabase

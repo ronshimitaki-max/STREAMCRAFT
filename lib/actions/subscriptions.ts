@@ -11,6 +11,7 @@ export async function assignSlot(input: {
   nombre_perfil: string
   pin_perfil?: string
   precio_pactado_mensual: number
+  fecha_proximo_cobro?: string
 }) {
   const result = assignSlotSchema.safeParse(input)
   if (!result.success) return { error: firstError(result) }
@@ -36,6 +37,12 @@ export async function assignSlot(input: {
     .eq('id', data.cliente_id)
     .single()
 
+  const fechaCobro =
+    input.fecha_proximo_cobro &&
+    /^\d{4}-\d{2}-\d{2}$/.test(input.fecha_proximo_cobro)
+      ? input.fecha_proximo_cobro
+      : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
+
   const { data: nuevaSub, error } = await supabase
     .from('suscripciones_activas')
     .insert({
@@ -44,7 +51,7 @@ export async function assignSlot(input: {
       nombre_perfil: data.nombre_perfil,
       pin_perfil: data.pin_perfil || null,
       precio_pactado_mensual: data.precio_pactado_mensual,
-      fecha_proximo_cobro: new Date().toISOString().split('T')[0],
+      fecha_proximo_cobro: fechaCobro,
       estado_suscripcion: 'Activa',
       corte_manual_at: null,
     })
@@ -126,6 +133,51 @@ export async function confirmManualCut(suscripcionId: string) {
   })
 
   revalidatePath('/')
+  return { error: null }
+}
+
+export async function updateFechaCobro(
+  suscripcionId: string,
+  nuevaFecha: string,
+) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(nuevaFecha)) {
+    return { error: 'Formato de fecha inválido (YYYY-MM-DD)' }
+  }
+
+  const supabase = createAdminClient()
+
+  const { data: sub } = await supabase
+    .from('suscripciones_activas')
+    .select(
+      'fecha_proximo_cobro, cuentas_maestras(proveedor), clientes(nombre_completo)',
+    )
+    .eq('id', suscripcionId)
+    .single()
+
+  if (!sub) return { error: 'Suscripción no encontrada' }
+
+  const { error } = await supabase
+    .from('suscripciones_activas')
+    .update({ fecha_proximo_cobro: nuevaFecha })
+    .eq('id', suscripcionId)
+
+  if (error) return { error: error.message }
+
+  const cliente = (sub as unknown as { clientes?: { nombre_completo: string } | { nombre_completo: string }[] }).clientes
+  const cuenta = (sub as unknown as { cuentas_maestras?: { proveedor: string } | { proveedor: string }[] }).cuentas_maestras
+  const clienteNombre = Array.isArray(cliente) ? cliente[0]?.nombre_completo : cliente?.nombre_completo
+  const cuentaProveedor = Array.isArray(cuenta) ? cuenta[0]?.proveedor : cuenta?.proveedor
+
+  await logAdminAction({
+    action: 'suscripcion_reactivada',
+    target_type: 'suscripcion',
+    target_id: suscripcionId,
+    description: `Cambió fecha de cobro de ${cuentaProveedor ?? '?'} (${clienteNombre ?? '?'}) a ${nuevaFecha}`,
+    metadata: { fecha_anterior: sub.fecha_proximo_cobro, fecha_nueva: nuevaFecha },
+  })
+
+  revalidatePath('/')
+  revalidatePath('/clientes')
   return { error: null }
 }
 

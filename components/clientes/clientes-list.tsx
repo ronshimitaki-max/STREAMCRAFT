@@ -31,7 +31,33 @@ const estadoConfig: Record<Cliente['estado'], { label: string; class: string }> 
 }
 
 type ClienteConServicios = Cliente & {
-  suscripciones_activas: { cuentas_maestras: { proveedor: string } | null }[]
+  suscripciones_activas: {
+    id: string
+    fecha_proximo_cobro: string
+    estado_suscripcion: 'Activa' | 'Suspendida'
+    cuentas_maestras: { proveedor: string } | null
+  }[]
+}
+
+function proximoCobro(
+  subs: ClienteConServicios['suscripciones_activas'],
+): { fecha: string; dias: number } | null {
+  const activas = subs.filter(s => s.estado_suscripcion === 'Activa')
+  if (activas.length === 0) return null
+  const fechas = activas
+    .map(s => s.fecha_proximo_cobro)
+    .sort()
+  const fecha = fechas[0]
+  const ms = new Date(fecha).getTime() - new Date().setHours(0, 0, 0, 0)
+  const dias = Math.ceil(ms / (1000 * 60 * 60 * 24))
+  return { fecha, dias }
+}
+
+function formatFechaCorta(fecha: string): string {
+  return new Date(fecha).toLocaleDateString('es-DO', {
+    day: '2-digit',
+    month: 'short',
+  })
 }
 
 type Props = {
@@ -71,15 +97,17 @@ export function ClientesList({ clientes }: Props) {
         animate="visible"
         className="bg-card border border-border rounded-xl overflow-hidden"
       >
-        <div className="hidden md:grid grid-cols-[1fr_1fr_auto_auto_auto_auto] gap-4 px-4 py-3 border-b border-border">
-          {['Cliente', 'Servicios', 'Saldo', 'Estado', 'Acción', ''].map((h, i) => (
-            <span
-              key={i}
-              className="text-xs font-semibold text-muted-foreground uppercase tracking-wider"
-            >
-              {h}
-            </span>
-          ))}
+        <div className="hidden md:grid grid-cols-[1fr_1fr_auto_auto_auto_auto_auto] gap-4 px-4 py-3 border-b border-border">
+          {['Cliente', 'Servicios', 'Saldo', 'Próximo cobro', 'Estado', 'Acción', ''].map(
+            (h, i) => (
+              <span
+                key={i}
+                className="text-xs font-semibold text-muted-foreground uppercase tracking-wider"
+              >
+                {h}
+              </span>
+            ),
+          )}
         </div>
 
         <div className="divide-y divide-border">
@@ -93,12 +121,13 @@ export function ClientesList({ clientes }: Props) {
               const servicios = c.suscripciones_activas
                 .map(s => s.cuentas_maestras?.proveedor)
                 .filter(Boolean) as string[]
+              const proximo = proximoCobro(c.suscripciones_activas)
               return (
                 <motion.div
                   key={c.id}
                   variants={fadeUp}
                   onClick={() => router.push(`/clientes/${c.id}`)}
-                  className="flex flex-col md:grid md:grid-cols-[1fr_1fr_auto_auto_auto_auto] md:items-center px-4 py-3.5 gap-3 md:gap-4 hover:bg-muted/30 transition-colors cursor-pointer group"
+                  className="flex flex-col md:grid md:grid-cols-[1fr_1fr_auto_auto_auto_auto_auto] md:items-center px-4 py-3.5 gap-3 md:gap-4 hover:bg-muted/30 transition-colors cursor-pointer group"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="w-7 h-7 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
@@ -121,6 +150,30 @@ export function ClientesList({ clientes }: Props) {
                   >
                     RD${Number(c.saldo_actual).toLocaleString()}
                   </p>
+                  {proximo ? (
+                    <div className="text-right">
+                      <p
+                        className={`text-xs font-semibold tabular-nums ${
+                          proximo.dias <= 2
+                            ? 'text-red-500'
+                            : proximo.dias <= 5
+                              ? 'text-amber-500'
+                              : 'text-foreground'
+                        }`}
+                      >
+                        {formatFechaCorta(proximo.fecha)}
+                      </p>
+                      <p className="text-[10px] text-muted-foreground">
+                        {proximo.dias < 0
+                          ? `vencido ${Math.abs(proximo.dias)}d`
+                          : proximo.dias === 0
+                            ? 'hoy'
+                            : `en ${proximo.dias}d`}
+                      </p>
+                    </div>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">—</span>
+                  )}
                   <span
                     className={`text-xs font-semibold px-2.5 py-1 rounded-full w-fit ${estado.class}`}
                   >

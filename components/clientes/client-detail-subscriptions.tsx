@@ -6,6 +6,7 @@ import { Server, UserX, Play } from 'lucide-react'
 import { toast } from 'sonner'
 import { cancelSubscription, reactivateSubscription } from '@/lib/actions/subscriptions'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { ChangeFechaCobroDialog } from './change-fecha-cobro-dialog'
 import { CuentaMaestra, SuscripcionActiva } from '@/lib/types'
 
 const stagger = {
@@ -123,7 +124,14 @@ export function ClientDetailSubscriptions({ suscripciones }: Props) {
                 </div>
               </div>
 
-              <div className="mt-3 flex justify-end gap-2">
+              <div className="mt-3 flex flex-wrap justify-end gap-2">
+                {s.estado_suscripcion === 'Activa' && (
+                  <ChangeFechaCobroDialog
+                    suscripcionId={s.id}
+                    proveedor={s.cuentas_maestras.proveedor}
+                    fechaActual={s.fecha_proximo_cobro}
+                  />
+                )}
                 {s.estado_suscripcion === 'Activa' ? (
                   <motion.button
                     whileHover={{ scale: 1.04 }}

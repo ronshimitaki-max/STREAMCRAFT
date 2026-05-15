@@ -2,6 +2,7 @@ import { createClient } from '@/lib/supabase/server'
 import { AddCuentaDialog } from '@/components/inventario/add-cuenta-dialog'
 import { InventoryStats } from '@/components/inventario/inventory-stats'
 import { InventoryGrid } from '@/components/inventario/inventory-grid'
+import { RenewalCalendar } from '@/components/inventario/renewal-calendar'
 import { CuentaMaestra, Cliente, SuscripcionActiva } from '@/lib/types'
 
 export const revalidate = 0
@@ -35,6 +36,8 @@ export default async function InventarioPage() {
       </div>
 
       <InventoryStats totalSlots={totalSlots} usedSlots={usedSlots} freeSlots={freeSlots} />
+
+      <RenewalCalendar cuentas={cuentasData} />
 
       <InventoryGrid
         cuentas={cuentasData}

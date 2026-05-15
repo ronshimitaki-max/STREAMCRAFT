@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { logAdminAction } from '@/lib/audit'
+import { requireRole } from '@/lib/auth/permissions'
 import { EstadoCliente } from '@/lib/types'
 import {
   clienteSchema,
@@ -166,6 +167,12 @@ export async function updateCliente(
 }
 
 export async function deleteCliente(id: string) {
+  try {
+    await requireRole('admin')
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : 'No autorizado' }
+  }
+
   const supabase = createAdminClient()
 
   const { data: cliente } = await supabase

@@ -11,6 +11,7 @@ import {
   Server,
   FileText,
   ShieldCheck,
+  Users,
   ChevronLeft,
   ChevronRight,
   Sun,
@@ -20,17 +21,35 @@ import {
   LogOut,
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
+import { AdminRole } from '@/lib/types'
 
-const NAV = [
+type NavItem = {
+  href: string
+  label: string
+  icon: typeof LayoutDashboard
+  requiresRole?: AdminRole
+}
+
+const NAV: NavItem[] = [
   { href: '/', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/clientes', label: 'Billetera & Clientes', icon: Wallet },
   { href: '/inventario', label: 'Inventario', icon: Server },
   { href: '/transacciones', label: 'Transacciones', icon: FileText },
   { href: '/auditoria', label: 'Auditoría', icon: ShieldCheck },
-] as const
+  { href: '/admins', label: 'Admins', icon: Users, requiresRole: 'owner' },
+]
 
-export function Sidebar() {
+const ROLE_RANK: Record<AdminRole, number> = {
+  operator: 1,
+  admin: 2,
+  owner: 3,
+}
+
+export function Sidebar({ role }: { role: AdminRole }) {
   const [collapsed, setCollapsed] = useState(false)
+  const visibleNav = NAV.filter(
+    item => !item.requiresRole || ROLE_RANK[role] >= ROLE_RANK[item.requiresRole],
+  )
   const [mounted, setMounted] = useState(false)
   const pathname = usePathname()
   const { theme, setTheme, resolvedTheme } = useTheme()
@@ -94,7 +113,7 @@ export function Sidebar() {
 
       {/* Navigation */}
       <nav className="flex-1 p-2 space-y-0.5 overflow-hidden">
-        {NAV.map(item => {
+        {visibleNav.map(item => {
           const Icon = item.icon
           const isActive = pathname === item.href
           return (

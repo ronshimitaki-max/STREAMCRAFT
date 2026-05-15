@@ -4,6 +4,7 @@ import { TransactionsSummary } from '@/components/transacciones/transactions-sum
 import { TransactionsFilters } from '@/components/transacciones/transactions-filters'
 import { TransactionsList } from '@/components/transacciones/transactions-list'
 import { TransactionsPagination } from '@/components/transacciones/transactions-pagination'
+import { ExportCsvButton } from '@/components/transacciones/export-csv-button'
 
 export const revalidate = 0
 
@@ -76,11 +77,14 @@ export default async function TransaccionesPage({
 
   return (
     <div className="p-6 space-y-6 max-w-5xl mx-auto pb-12">
-      <div>
-        <h1 className="text-foreground">Libro Mayor</h1>
-        <p className="text-sm text-muted-foreground mt-0.5">
-          Historial inmutable de todas las operaciones
-        </p>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-foreground">Libro Mayor</h1>
+          <p className="text-sm text-muted-foreground mt-0.5">
+            Historial inmutable de todas las operaciones
+          </p>
+        </div>
+        <ExportCsvButton />
       </div>
 
       <TransactionsSummary

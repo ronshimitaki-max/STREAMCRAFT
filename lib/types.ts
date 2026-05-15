@@ -50,6 +50,19 @@ export interface Transaccion {
   clientes?: { nombre_completo: string }
 }
 
+export type AdminRole = 'owner' | 'admin' | 'operator'
+
+export interface AdminUser {
+  id: string
+  auth_user_id: string
+  email: string
+  nombre: string | null
+  role: AdminRole
+  active: boolean
+  created_at: string
+  updated_at: string
+}
+
 export type AdminActionType =
   | 'cliente_creado'
   | 'cliente_editado'

@@ -13,6 +13,8 @@ export default async function ClientesPage() {
       *,
       suscripciones_activas(
         id,
+        fecha_proximo_cobro,
+        estado_suscripcion,
         cuentas_maestras(id, proveedor)
       )
     `)

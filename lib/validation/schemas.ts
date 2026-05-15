@@ -67,6 +67,13 @@ export const rechazarRecargaSchema = z.object({
     .or(z.literal('')),
 })
 
+export const addAdminSchema = z.object({
+  email: z.email('Correo inválido'),
+  nombre: z.string().trim().min(2, 'Nombre muy corto').max(80, 'Nombre muy largo'),
+  password: z.string().min(8, 'Contraseña debe tener al menos 8 caracteres'),
+  role: z.enum(['admin', 'operator']),
+})
+
 export const cuentaSchema = z.object({
   proveedor: z
     .string()

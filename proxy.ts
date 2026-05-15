@@ -27,9 +27,12 @@ export async function proxy(request: NextRequest) {
 
   const { data: { user } } = await supabase.auth.getUser()
 
-  const isLoginPage = request.nextUrl.pathname === '/login'
+  const pathname = request.nextUrl.pathname
+  const isLoginPage = pathname === '/login'
+  // El cron endpoint se autentica con CRON_SECRET, no con cookies de Supabase
+  const isCronEndpoint = pathname.startsWith('/api/cron')
 
-  if (!user && !isLoginPage) {
+  if (!user && !isLoginPage && !isCronEndpoint) {
     const url = request.nextUrl.clone()
     url.pathname = '/login'
     return NextResponse.redirect(url)
