@@ -23,6 +23,11 @@ const ACTION_OPTIONS: { id: 'Todas' | AdminActionType; label: string }[] = [
   { id: 'cuenta_editada', label: 'Cuentas editadas' },
   { id: 'cuenta_eliminada', label: 'Cuentas eliminadas' },
   { id: 'password_revelada', label: 'Contraseñas reveladas' },
+  { id: 'admin_creado', label: 'Admins creados' },
+  { id: 'admin_editado', label: 'Admins editados' },
+  { id: 'admin_eliminado', label: 'Admins eliminados' },
+  { id: 'admin_desactivado', label: 'Admins desactivados' },
+  { id: 'admin_reactivado', label: 'Admins reactivados' },
 ]
 
 type Props = {

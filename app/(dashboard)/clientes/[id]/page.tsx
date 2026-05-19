@@ -45,14 +45,23 @@ export default async function ClienteDetailPage({
   })[]
   const txs = (transacciones ?? []) as Transaccion[]
 
-  const precioMensualTotal = subs
-    .filter(s => s.estado_suscripcion === 'Activa')
-    .reduce((sum, s) => sum + Number(s.precio_pactado_mensual), 0)
+  const subsActivas = subs.filter(s => s.estado_suscripcion === 'Activa')
+  const precioMensualTotal = subsActivas.reduce(
+    (sum, s) => sum + Number(s.precio_pactado_mensual),
+    0,
+  )
 
   const diasRestantes = calcularDiasRestantes(
     Number(cliente.saldo_actual),
     precioMensualTotal,
   )
+
+  // Fecha consolidada del cliente: la más cercana de sus suscripciones activas.
+  // Como todas se sincronizan al cambiarlas desde el header, normalmente coinciden.
+  const fechasActivas = subsActivas
+    .map(s => s.fecha_proximo_cobro)
+    .sort()
+  const proximoCobro = fechasActivas[0] ?? null
 
   const totalRecargado = txs
     .filter(t => t.tipo_movimiento === 'Recarga')
@@ -66,7 +75,11 @@ export default async function ClienteDetailPage({
 
   return (
     <div className="p-6 space-y-8 max-w-5xl mx-auto pb-12">
-      <ClientDetailHeader cliente={cliente as Cliente} />
+      <ClientDetailHeader
+        cliente={cliente as Cliente}
+        proximoCobro={proximoCobro}
+        serviciosActivos={subsActivas.length}
+      />
       <ClientDetailKpis
         saldoActual={Number(cliente.saldo_actual)}
         diasRestantes={diasRestantes}

@@ -2,10 +2,11 @@
 
 import Link from 'next/link'
 import { motion } from 'motion/react'
-import { ArrowLeft, MessageSquare, User } from 'lucide-react'
+import { ArrowLeft, MessageSquare, User, CalendarDays } from 'lucide-react'
 import { AddFundsDialog } from './add-funds-dialog'
 import { EditClienteDialog } from './edit-cliente-dialog'
 import { DeleteClienteButton } from './delete-cliente-button'
+import { ChangePaymentDateDialog } from './change-payment-date-dialog'
 import { Cliente } from '@/lib/types'
 import { whatsappLink } from '@/lib/utils'
 
@@ -20,12 +21,36 @@ const estadoConfig: Record<Cliente['estado'], { label: string; class: string }> 
 
 type Props = {
   cliente: Cliente
+  proximoCobro: string | null
+  serviciosActivos: number
 }
 
-export function ClientDetailHeader({ cliente }: Props) {
+function formatFechaLarga(fecha: string): string {
+  return new Date(fecha).toLocaleDateString('es-DO', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  })
+}
+
+function diasHasta(fecha: string): number {
+  const ms = new Date(fecha).getTime() - new Date().setHours(0, 0, 0, 0)
+  return Math.ceil(ms / (1000 * 60 * 60 * 24))
+}
+
+export function ClientDetailHeader({ cliente, proximoCobro, serviciosActivos }: Props) {
   const estado = estadoConfig[cliente.estado]
   const mensajeGenerico = `Hola ${cliente.nombre_completo.split(' ')[0]}, te escribo desde StreamCraft.`
   const waLink = whatsappLink(cliente.telefono_whatsapp, mensajeGenerico)
+  const dias = proximoCobro ? diasHasta(proximoCobro) : null
+  const colorFecha =
+    dias === null
+      ? 'text-muted-foreground'
+      : dias <= 2
+        ? 'text-red-500'
+        : dias <= 5
+          ? 'text-amber-500'
+          : 'text-foreground'
 
   return (
     <motion.div
@@ -82,6 +107,49 @@ export function ClientDetailHeader({ cliente }: Props) {
           />
         </div>
       </div>
+
+      {/* Panel de fecha de cobro consolidada */}
+      {serviciosActivos > 0 && (
+        <div className="bg-card border border-border rounded-xl p-4 flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+              <CalendarDays className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                Próximo cobro
+              </p>
+              {proximoCobro ? (
+                <p className={`text-base font-bold ${colorFecha}`}>
+                  {formatFechaLarga(proximoCobro)}
+                  <span className="ml-2 text-xs font-medium text-muted-foreground">
+                    {dias !== null && dias < 0
+                      ? `(vencido ${Math.abs(dias)}d)`
+                      : dias === 0
+                        ? '(hoy)'
+                        : dias === 1
+                          ? '(mañana)'
+                          : `(en ${dias} días)`}
+                  </span>
+                </p>
+              ) : (
+                <p className="text-sm text-muted-foreground">Sin fecha definida</p>
+              )}
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Aplica a los {serviciosActivos} servicio
+                {serviciosActivos !== 1 ? 's' : ''} activo
+                {serviciosActivos !== 1 ? 's' : ''} de este cliente
+              </p>
+            </div>
+          </div>
+          <ChangePaymentDateDialog
+            clienteId={cliente.id}
+            nombreCliente={cliente.nombre_completo}
+            fechaActual={proximoCobro}
+            serviciosCount={serviciosActivos}
+          />
+        </div>
+      )}
     </motion.div>
   )
 }

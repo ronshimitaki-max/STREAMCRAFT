@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 import { AdminUser, AdminRole } from '@/lib/types'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { setAdminActive, updateAdminRole } from '@/lib/actions/admins'
+import { DeleteAdminDialog } from './delete-admin-dialog'
 
 const stagger = {
   hidden: {},
@@ -87,8 +88,8 @@ export function AdminsList({ admins, currentAdminId }: Props) {
         animate="visible"
         className="bg-card border border-border rounded-xl overflow-hidden"
       >
-        <div className="hidden md:grid grid-cols-[1fr_auto_auto_auto] gap-4 px-4 py-3 border-b border-border">
-          {['Admin', 'Rol', 'Estado', ''].map((h, i) => (
+        <div className="hidden md:grid grid-cols-[1fr_auto_auto_auto_auto] gap-4 px-4 py-3 border-b border-border">
+          {['Admin', 'Rol', 'Estado', '', ''].map((h, i) => (
             <span
               key={i}
               className="text-xs font-semibold text-muted-foreground uppercase tracking-wider"
@@ -113,7 +114,7 @@ export function AdminsList({ admins, currentAdminId }: Props) {
                 <motion.div
                   key={a.id}
                   variants={fadeUp}
-                  className="flex flex-col md:grid md:grid-cols-[1fr_auto_auto_auto] md:items-center px-4 py-3.5 gap-3 md:gap-4 hover:bg-muted/30 transition-colors"
+                  className="flex flex-col md:grid md:grid-cols-[1fr_auto_auto_auto_auto] md:items-center px-4 py-3.5 gap-3 md:gap-4 hover:bg-muted/30 transition-colors"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="w-7 h-7 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
@@ -178,7 +179,7 @@ export function AdminsList({ admins, currentAdminId }: Props) {
                     {a.active ? 'Activo' : 'Inactivo'}
                   </span>
 
-                  {canModify ? (
+                  {!isSelf ? (
                     <button
                       onClick={() => setPendingToggle(a)}
                       disabled={isPending}
@@ -195,6 +196,12 @@ export function AdminsList({ admins, currentAdminId }: Props) {
                         <Power className="w-3.5 h-3.5" />
                       )}
                     </button>
+                  ) : (
+                    <div className="w-8" />
+                  )}
+
+                  {!isSelf ? (
+                    <DeleteAdminDialog admin={a} />
                   ) : (
                     <div className="w-8" />
                   )}

@@ -33,17 +33,25 @@ export default function LoginPage() {
 function LoginPageInner() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const initialError =
-    searchParams.get('error') === 'unauthorized'
-      ? 'Tu cuenta no tiene acceso autorizado.'
-      : ''
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState(initialError)
+  const [error, setError] = useState('')
   const [warning, setWarning] = useState('')
   const [loading, setLoading] = useState(false)
   const [blockedUntil, setBlockedUntil] = useState<Date | null>(null)
   const [, setTick] = useState(0)
+
+  // Detectar bounce-back del dashboard (e.g. ?error=unauthorized)
+  // El componente NO se re-monta (misma ruta), así que loading queda pegado.
+  // Este efecto lo resetea al detectar el parámetro de error.
+  useEffect(() => {
+    const errorParam = searchParams.get('error')
+    if (errorParam === 'unauthorized') {
+      setError('Tu cuenta no tiene acceso autorizado.')
+      setLoading(false)
+      setWarning('')
+    }
+  }, [searchParams])
 
   // Re-render cada segundo mientras esté bloqueado para actualizar countdown
   useEffect(() => {

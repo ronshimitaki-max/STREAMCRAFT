@@ -6,7 +6,6 @@ import { Server, UserX, Play } from 'lucide-react'
 import { toast } from 'sonner'
 import { cancelSubscription, reactivateSubscription } from '@/lib/actions/subscriptions'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
-import { ChangeFechaCobroDialog } from './change-fecha-cobro-dialog'
 import { CuentaMaestra, SuscripcionActiva } from '@/lib/types'
 
 const stagger = {
@@ -111,27 +110,14 @@ export function ClientDetailSubscriptions({ suscripciones }: Props) {
 
               <div className="mt-3 pt-3 border-t border-border flex items-center justify-between">
                 <div>
-                  <p className="text-xs text-muted-foreground">Precio</p>
+                  <p className="text-xs text-muted-foreground">Precio mensual</p>
                   <p className="text-sm font-semibold text-foreground tabular-nums">
-                    RD${Number(s.precio_pactado_mensual).toLocaleString()}/mes
-                  </p>
-                </div>
-                <div className="text-right">
-                  <p className="text-xs text-muted-foreground">Próximo cobro</p>
-                  <p className="text-sm font-semibold text-foreground tabular-nums">
-                    {s.fecha_proximo_cobro}
+                    RD${Number(s.precio_pactado_mensual).toLocaleString()}
                   </p>
                 </div>
               </div>
 
               <div className="mt-3 flex flex-wrap justify-end gap-2">
-                {s.estado_suscripcion === 'Activa' && (
-                  <ChangeFechaCobroDialog
-                    suscripcionId={s.id}
-                    proveedor={s.cuentas_maestras.proveedor}
-                    fechaActual={s.fecha_proximo_cobro}
-                  />
-                )}
                 {s.estado_suscripcion === 'Activa' ? (
                   <motion.button
                     whileHover={{ scale: 1.04 }}

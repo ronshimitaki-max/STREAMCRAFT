@@ -17,6 +17,9 @@ import {
   CheckCircle2,
   Zap,
   Key,
+  Shield,
+  ShieldOff,
+  ShieldCheck,
   type LucideIcon,
 } from 'lucide-react'
 import { AdminAction, AdminActionType } from '@/lib/types'
@@ -54,6 +57,11 @@ const actionConfig: Record<
   corte_confirmado: { label: 'Corte confirmado', icon: CheckCircle2, color: 'bg-amber-500/10 text-amber-500' },
   cobro_manual_ejecutado: { label: 'Cobro ejecutado', icon: Zap, color: 'bg-primary/10 text-primary' },
   password_revelada: { label: 'Contraseña revelada', icon: Key, color: 'bg-orange-500/10 text-orange-500' },
+  admin_creado: { label: 'Admin creado', icon: ShieldCheck, color: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' },
+  admin_editado: { label: 'Admin editado', icon: Shield, color: 'bg-primary/10 text-primary' },
+  admin_eliminado: { label: 'Admin eliminado', icon: Trash2, color: 'bg-red-500/10 text-red-500' },
+  admin_desactivado: { label: 'Admin desactivado', icon: ShieldOff, color: 'bg-amber-500/10 text-amber-500' },
+  admin_reactivado: { label: 'Admin reactivado', icon: Shield, color: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' },
 }
 
 type Props = {

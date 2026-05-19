@@ -13,12 +13,6 @@ type Props = {
   clientes: Cliente[]
 }
 
-function defaultFechaCobro(): string {
-  const fecha = new Date()
-  fecha.setDate(fecha.getDate() + 30)
-  return fecha.toISOString().split('T')[0]
-}
-
 export function AssignSlotDialog({ cuenta, clientes }: Props) {
   const [open, setOpen] = useState(false)
   const [clienteId, setClienteId] = useState('')
@@ -51,7 +45,6 @@ export function AssignSlotDialog({ cuenta, clientes }: Props) {
         nombre_perfil: data.nombre_perfil as string,
         pin_perfil: (data.pin_perfil as string) || undefined,
         precio_pactado_mensual: precio,
-        fecha_proximo_cobro: (data.fecha_proximo_cobro as string) || undefined,
       })
       if (result.error) {
         setError(result.error)
@@ -113,27 +106,18 @@ export function AssignSlotDialog({ cuenta, clientes }: Props) {
               disabled={isPending}
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <FormInput
-              label="Precio mensual (DOP)"
-              name="precio"
-              type="number"
-              min="1"
-              step="0.01"
-              required
-              disabled={isPending}
-            />
-            <FormInput
-              label="Primera fecha de cobro"
-              name="fecha_proximo_cobro"
-              type="date"
-              defaultValue={defaultFechaCobro()}
-              required
-              disabled={isPending}
-            />
-          </div>
+          <FormInput
+            label="Precio mensual (DOP)"
+            name="precio"
+            type="number"
+            min="1"
+            step="0.01"
+            required
+            disabled={isPending}
+          />
           <p className="text-xs text-muted-foreground -mt-2">
-            El cliente será cobrado automáticamente cada 30 días desde esta fecha.
+            La fecha de cobro se hereda del cliente. Si no tiene otros servicios activos, se
+            usa hoy + 30 días. Puedes ajustarla luego desde el detalle del cliente.
           </p>
           {error && <p className="text-xs text-destructive">{error}</p>}
           <div className="flex justify-end gap-2 pt-2">

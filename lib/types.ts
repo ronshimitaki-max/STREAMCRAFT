@@ -79,6 +79,11 @@ export type AdminActionType =
   | 'corte_confirmado'
   | 'cobro_manual_ejecutado'
   | 'password_revelada'
+  | 'admin_creado'
+  | 'admin_editado'
+  | 'admin_eliminado'
+  | 'admin_desactivado'
+  | 'admin_reactivado'
 
 export interface AdminAction {
   id: string
