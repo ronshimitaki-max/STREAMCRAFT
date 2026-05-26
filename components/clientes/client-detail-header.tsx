@@ -81,8 +81,14 @@ export function ClientDetailHeader({ cliente, proximoCobro, serviciosActivos }: 
                 {estado.label}
               </span>
             </div>
-            <p className="text-sm text-muted-foreground mt-0.5 tabular-nums">
-              {cliente.telefono_whatsapp}
+            <p className="text-sm text-muted-foreground mt-0.5 tabular-nums flex items-center gap-1.5 flex-wrap">
+              <span>{cliente.telefono_whatsapp}</span>
+              {cliente.dia_pago && (
+                <>
+                  <span className="text-muted-foreground/30">•</span>
+                  <span className="text-primary font-semibold">Día de pago: {cliente.dia_pago} de cada mes</span>
+                </>
+              )}
             </p>
           </div>
         </div>

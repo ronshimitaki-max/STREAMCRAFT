@@ -21,6 +21,7 @@ export function EditClienteDialog({ cliente }: Props) {
   const [nombre, setNombre] = useState(cliente.nombre_completo)
   const [telefono, setTelefono] = useState(cliente.telefono_whatsapp)
   const [estado, setEstado] = useState<EstadoCliente>(cliente.estado)
+  const [diaPago, setDiaPago] = useState(cliente.dia_pago ? String(cliente.dia_pago) : '')
   const [error, setError] = useState('')
   const [isPending, startTransition] = useTransition()
 
@@ -28,6 +29,7 @@ export function EditClienteDialog({ cliente }: Props) {
     setNombre(cliente.nombre_completo)
     setTelefono(cliente.telefono_whatsapp)
     setEstado(cliente.estado)
+    setDiaPago(cliente.dia_pago ? String(cliente.dia_pago) : '')
     setError('')
   }
 
@@ -39,6 +41,7 @@ export function EditClienteDialog({ cliente }: Props) {
         nombre_completo: nombre,
         telefono_whatsapp: telefono,
         estado,
+        dia_pago: diaPago ? parseInt(diaPago) : null,
       })
       if (result.error) {
         setError(result.error)
@@ -85,6 +88,16 @@ export function EditClienteDialog({ cliente }: Props) {
             value={telefono}
             onChange={e => setTelefono(e.target.value)}
             required
+            disabled={isPending}
+          />
+          <FormInput
+            label="Día de pago mensual (1 - 31)"
+            placeholder="Ej. 15 o 30"
+            value={diaPago}
+            onChange={e => setDiaPago(e.target.value)}
+            type="number"
+            min="1"
+            max="31"
             disabled={isPending}
           />
           <div className="space-y-1.5">

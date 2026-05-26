@@ -12,12 +12,14 @@ export function AddClienteDialog() {
   const [open, setOpen] = useState(false)
   const [nombre, setNombre] = useState('')
   const [telefono, setTelefono] = useState('')
+  const [diaPago, setDiaPago] = useState('')
   const [error, setError] = useState('')
   const [isPending, startTransition] = useTransition()
 
   function reset() {
     setNombre('')
     setTelefono('')
+    setDiaPago('')
     setError('')
   }
 
@@ -28,6 +30,7 @@ export function AddClienteDialog() {
       const result = await addCliente({
         nombre_completo: nombre,
         telefono_whatsapp: telefono,
+        dia_pago: diaPago ? parseInt(diaPago) : null,
       })
       if (result.error) {
         setError(result.error)
@@ -68,6 +71,16 @@ export function AddClienteDialog() {
             value={telefono}
             onChange={e => setTelefono(e.target.value)}
             required
+            disabled={isPending}
+          />
+          <FormInput
+            label="Día de pago mensual (1 - 31)"
+            placeholder="Ej. 15 o 30"
+            value={diaPago}
+            onChange={e => setDiaPago(e.target.value)}
+            type="number"
+            min="1"
+            max="31"
             disabled={isPending}
           />
           {error && <p className="text-xs text-destructive">{error}</p>}

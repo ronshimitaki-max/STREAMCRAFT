@@ -28,6 +28,13 @@ export const clienteSchema = z.object({
     .min(3, 'El nombre debe tener al menos 3 caracteres')
     .max(80, 'El nombre es demasiado largo'),
   telefono_whatsapp: phoneDOSchema,
+  dia_pago: z
+    .preprocess(
+      val => (val === '' || val === undefined || val === null ? undefined : Number(val)),
+      z.number().int().min(1, 'El día debe ser entre 1 y 31').max(31, 'El día debe ser entre 1 y 31').optional()
+    )
+    .nullable()
+    .optional(),
 })
 
 export const clienteUpdateSchema = z.object({
@@ -39,6 +46,13 @@ export const clienteUpdateSchema = z.object({
     .optional(),
   telefono_whatsapp: phoneDOSchema.optional(),
   estado: z.enum(['Activo', 'Moroso', 'Inactivo']).optional(),
+  dia_pago: z
+    .preprocess(
+      val => (val === '' || val === undefined || val === null ? undefined : Number(val)),
+      z.number().int().min(1, 'El día debe ser entre 1 y 31').max(31, 'El día debe ser entre 1 y 31').optional()
+    )
+    .nullable()
+    .optional(),
 })
 
 export const addFundsSchema = z.object({
@@ -115,6 +129,11 @@ export const assignSlotSchema = z.object({
     .number()
     .positive('El precio debe ser mayor a 0')
     .max(50_000, 'Precio parece excesivo'),
+  fecha_proximo_cobro: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Formato de fecha inválido (YYYY-MM-DD)')
+    .optional()
+    .or(z.literal('')),
 })
 
 /**

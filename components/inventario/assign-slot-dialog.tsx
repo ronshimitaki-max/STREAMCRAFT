@@ -20,16 +20,22 @@ export function AssignSlotDialog({ cuenta, clientes }: Props) {
   const [isNewClient, setIsNewClient] = useState(false)
   const [newClientNombre, setNewClientNombre] = useState('')
   const [newClientTelefono, setNewClientTelefono] = useState('')
+  const [newClientDiaPago, setNewClientDiaPago] = useState('')
   const [error, setError] = useState('')
   const [isPending, startTransition] = useTransition()
 
   const slotsLibres = cuenta.capacidad_total - cuenta.slots_ocupados
   const disabled = slotsLibres === 0
 
+  const defaultFechaCobro = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
+    .toISOString()
+    .split('T')[0]
+
   function resetForm() {
     setClienteId('')
     setNewClientNombre('')
     setNewClientTelefono('')
+    setNewClientDiaPago('')
     setIsNewClient(false)
     setError('')
   }
@@ -63,6 +69,7 @@ export function AssignSlotDialog({ cuenta, clientes }: Props) {
         const cResult = await addCliente({
           nombre_completo: newClientNombre.trim(),
           telefono_whatsapp: newClientTelefono.trim(),
+          dia_pago: newClientDiaPago ? parseInt(newClientDiaPago) : null,
         })
         if (cResult.error) {
           setError(cResult.error)
@@ -78,6 +85,7 @@ export function AssignSlotDialog({ cuenta, clientes }: Props) {
         nombre_perfil: data.nombre_perfil as string,
         pin_perfil: (data.pin_perfil as string) || undefined,
         precio_pactado_mensual: precio,
+        fecha_proximo_cobro: (data.fecha_proximo_cobro as string) || undefined,
       })
 
       if (result.error) {
@@ -139,6 +147,16 @@ export function AssignSlotDialog({ cuenta, clientes }: Props) {
                   required={isNewClient}
                   disabled={isPending}
                 />
+                <FormInput
+                  label="Día de pago mensual (1 - 31)"
+                  value={newClientDiaPago}
+                  onChange={e => setNewClientDiaPago(e.target.value)}
+                  placeholder="Ej. 15 o 30"
+                  type="number"
+                  min="1"
+                  max="31"
+                  disabled={isPending}
+                />
               </div>
             </div>
           ) : (
@@ -191,9 +209,16 @@ export function AssignSlotDialog({ cuenta, clientes }: Props) {
             required
             disabled={isPending}
           />
+          <FormInput
+            label="Fecha del próximo cobro / Día de pago"
+            name="fecha_proximo_cobro"
+            type="date"
+            defaultValue={defaultFechaCobro}
+            required
+            disabled={isPending}
+          />
           <p className="text-xs text-muted-foreground -mt-2">
-            La fecha de cobro se hereda del cliente. Si no tiene otros servicios activos, se
-            usa hoy + 30 días. Puedes ajustarla luego desde el detalle del cliente.
+            Determina cuándo se realizará el cobro automático de este servicio. Por defecto se calcula como hoy + 30 días.
           </p>
           {error && <p className="text-xs text-destructive">{error}</p>}
           <div className="flex justify-end gap-2 pt-2">

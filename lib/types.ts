@@ -8,6 +8,7 @@ export interface Cliente {
   telefono_whatsapp: string
   saldo_actual: number
   estado: EstadoCliente
+  dia_pago: number | null
   created_at: string
 }
 

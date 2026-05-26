@@ -137,7 +137,15 @@ export function ClientesList({ clientes }: Props) {
                       <p className="text-sm font-semibold text-foreground truncate group-hover:text-primary transition-colors">
                         {c.nombre_completo}
                       </p>
-                      <p className="text-xs text-muted-foreground">{c.telefono_whatsapp}</p>
+                      <p className="text-xs text-muted-foreground flex items-center gap-1.5 flex-wrap">
+                        <span>{c.telefono_whatsapp}</span>
+                        {c.dia_pago && (
+                          <>
+                            <span className="text-muted-foreground/30">•</span>
+                            <span className="text-primary font-semibold">Pago: día {c.dia_pago}</span>
+                          </>
+                        )}
+                      </p>
                     </div>
                   </div>
                   <p className="text-sm text-muted-foreground truncate">

@@ -15,6 +15,7 @@ import {
 export async function addCliente(input: {
   nombre_completo: string
   telefono_whatsapp: string
+  dia_pago?: number | null
 }) {
   const result = clienteSchema.safeParse(input)
   if (!result.success) return { error: firstError(result) }
@@ -27,6 +28,7 @@ export async function addCliente(input: {
       telefono_whatsapp: result.data.telefono_whatsapp,
       saldo_actual: 0,
       estado: 'Activo' as EstadoCliente,
+      dia_pago: result.data.dia_pago ?? null,
     })
     .select('id')
     .single()
@@ -128,6 +130,7 @@ export async function updateCliente(
     nombre_completo?: string
     telefono_whatsapp?: string
     estado?: EstadoCliente
+    dia_pago?: number | null
   },
 ) {
   const result = clienteUpdateSchema.safeParse(input)
@@ -137,7 +140,7 @@ export async function updateCliente(
 
   const { data: anterior } = await supabase
     .from('clientes')
-    .select('nombre_completo, telefono_whatsapp, estado')
+    .select('nombre_completo, telefono_whatsapp, estado, dia_pago')
     .eq('id', id)
     .single()
 
