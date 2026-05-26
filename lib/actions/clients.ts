@@ -47,7 +47,8 @@ export async function addCliente(input: {
   })
 
   revalidatePath('/clientes')
-  return { error: null }
+  revalidatePath('/inventario')
+  return { error: null, id: nuevo.id }
 }
 
 export async function addFunds(input: {
