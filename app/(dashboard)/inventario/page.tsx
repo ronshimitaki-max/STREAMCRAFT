@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/admin'
 import { AddCuentaDialog } from '@/components/inventario/add-cuenta-dialog'
 import { InventoryStats } from '@/components/inventario/inventory-stats'
 import { InventoryGrid } from '@/components/inventario/inventory-grid'
@@ -9,11 +10,23 @@ export const revalidate = 0
 
 export default async function InventarioPage() {
   const supabase = await createClient()
+  const adminSupabase = createAdminClient()
 
   const [{ data: cuentas }, { data: clientes }, { data: suscripciones }] =
     await Promise.all([
       supabase.from('cuentas_maestras').select('*').order('proveedor'),
-      supabase.from('clientes').select('*').eq('estado', 'Activo').order('nombre_completo'),
+      // Traer clientes con sus suscripciones activas para el combobox
+      adminSupabase
+        .from('clientes')
+        .select(`
+          *,
+          suscripciones_activas(
+            estado_suscripcion,
+            cuentas_maestras(proveedor)
+          )
+        `)
+        .order('nombre_completo')
+        .limit(1000),
       supabase.from('suscripciones_activas').select('*, clientes(*)'),
     ])
 
@@ -49,3 +62,4 @@ export default async function InventarioPage() {
     </div>
   )
 }
+

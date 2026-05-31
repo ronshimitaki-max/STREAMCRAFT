@@ -1,13 +1,13 @@
-import { createClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/admin'
 import { ClientesList } from '@/components/clientes/clientes-list'
 import { AddClienteDialog } from '@/components/clientes/add-cliente-dialog'
 
 export const revalidate = 0
 
 export default async function ClientesPage() {
-  const supabase = await createClient()
+  const supabase = createAdminClient()
 
-  const { data: clientes } = await supabase
+  const { data: clientes, error } = await supabase
     .from('clientes')
     .select(`
       *,
@@ -19,6 +19,9 @@ export default async function ClientesPage() {
       )
     `)
     .order('nombre_completo')
+    .limit(1000)
+
+  if (error) console.error('[ClientesPage]', error.message)
 
   return (
     <div className="p-6 space-y-6 max-w-5xl mx-auto pb-12">

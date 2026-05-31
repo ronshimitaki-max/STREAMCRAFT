@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/admin'
 import { calcularDiasRestantes } from '@/lib/utils'
 import {
   ClienteConDias,
@@ -11,12 +12,20 @@ import { KpiStrip } from '@/components/dashboard/kpi-strip'
 import { RedZone } from '@/components/dashboard/red-zone'
 import { YellowZone } from '@/components/dashboard/yellow-zone'
 import { GreenZone } from '@/components/dashboard/green-zone'
-import { ExecuteBillingButton } from '@/components/dashboard/execute-billing-button'
 
 export const revalidate = 0
 
+export type ClienteRecordatorio = {
+  id: string
+  nombre_completo: string
+  telefono_whatsapp: string
+  dia_pago: number | null
+  servicios: string[]
+}
+
 export default async function DashboardPage() {
   const supabase = await createClient()
+  const adminSupabase = createAdminClient()
   const hoy = new Date()
   const en48h = new Date(hoy.getTime() + 48 * 60 * 60 * 1000).toISOString().split('T')[0]
   const primerDiaMes = new Date(hoy.getFullYear(), hoy.getMonth(), 1).toISOString()
@@ -29,6 +38,7 @@ export default async function DashboardPage() {
     subsActivasRes,
     consumosMesRes,
     recargasRes,
+    clientesRecordatorioRes,
   ] = await Promise.all([
     supabase
       .from('suscripciones_activas')
@@ -58,6 +68,22 @@ export default async function DashboardPage() {
       .select('*, clientes(nombre_completo, telefono_whatsapp)')
       .eq('estado', 'Pendiente')
       .order('created_at', { ascending: false }),
+    // Traer todos los clientes activos con suscripciones para los recordatorios
+    adminSupabase
+      .from('clientes')
+      .select(`
+        id,
+        nombre_completo,
+        telefono_whatsapp,
+        dia_pago,
+        suscripciones_activas(
+          estado_suscripcion,
+          cuentas_maestras(proveedor)
+        )
+      `)
+      .eq('estado', 'Activo')
+      .not('dia_pago', 'is', null)
+      .order('nombre_completo'),
   ])
 
   const cortes = (cortesRes.data ?? []) as (SuscripcionActiva & {
@@ -116,6 +142,24 @@ export default async function DashboardPage() {
 
   const recargasPendientes = (recargasRes.data ?? []) as RecargaPendiente[]
 
+  // Procesar clientes para recordatorios (Supabase devuelve cuentas_maestras como array)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const clientesRecordatorio: ClienteRecordatorio[] = ((clientesRecordatorioRes.data ?? []) as any[]).map(c => ({
+    id: c.id as string,
+    nombre_completo: c.nombre_completo as string,
+    telefono_whatsapp: c.telefono_whatsapp as string,
+    dia_pago: c.dia_pago as number | null,
+    servicios: ((c.suscripciones_activas ?? []) as { estado_suscripcion: string; cuentas_maestras: { proveedor: string }[] | { proveedor: string } | null }[])
+      .filter(s => s.estado_suscripcion === 'Activa')
+      .flatMap(s => {
+        const cm = s.cuentas_maestras
+        if (!cm) return []
+        if (Array.isArray(cm)) return cm.map((x: { proveedor: string }) => x.proveedor)
+        return [cm.proveedor]
+      })
+      .filter((v: string, i: number, a: string[]) => a.indexOf(v) === i),
+  }))
+
   const hour = hoy.getHours()
   const saludo = hour < 12 ? 'Buenos días' : hour < 19 ? 'Buenas tardes' : 'Buenas noches'
   const fecha = hoy.toLocaleDateString('es-DO', {
@@ -127,12 +171,9 @@ export default async function DashboardPage() {
   return (
     <div className="p-6 space-y-8 max-w-5xl mx-auto pb-12">
       {/* Header */}
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-foreground">{saludo}, Admin</h1>
-          <p className="text-sm text-muted-foreground capitalize mt-0.5">{fecha}</p>
-        </div>
-        <ExecuteBillingButton />
+      <div>
+        <h1 className="text-foreground">{saludo}, Admin</h1>
+        <p className="text-sm text-muted-foreground capitalize mt-0.5">{fecha}</p>
       </div>
 
       <KpiStrip
@@ -145,6 +186,7 @@ export default async function DashboardPage() {
       <YellowZone
         saldosCriticos={saldosCriticos}
         recargasPendientes={recargasPendientes}
+        clientesRecordatorio={clientesRecordatorio}
       />
       <GreenZone
         slotsLibres={slotsLibres}
